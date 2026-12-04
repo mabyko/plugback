@@ -156,6 +156,28 @@ final class AutoSaveTests: XCTestCase {
         XCTAssertEqual(storedSnapshot()?.savedBy, .manual)
     }
 
+    func testFailedRestoreLandingSurvivesAnOriginShift() async {
+        // 덮개를 닫으면 외장 화면이 주 화면이 되어 전역 원점이 옮겨진다 — 창은 그 화면에서 같은 자리다
+        placeChrome(at: left)
+        let controller = makeController()
+        controller.startWatching()
+        await controller.captureNow()
+
+        let stuck = CGRect(x: 2000, y: 300, width: 800, height: 600)
+        gateway.windowsList = [chrome(at: stuck)]
+        gateway.moveBehavior = .silentFail
+        await controller.restoreNow()
+        XCTAssertEqual(controller.lastResults.first?.failedCount, 1)
+
+        let shift = external.frame.minX
+        screens.screensList = [ScreenInfo(id: external.id, name: external.name,
+                                          frame: external.frame.offsetBy(dx: -shift, dy: 0), isBuiltin: false)]
+        gateway.windowsList = [chrome(at: stuck.offsetBy(dx: -shift, dy: 0))]
+        await controller.screensSettled(.unchanged)
+        await controller.collectCandidate()
+        XCTAssertFalse(controller.hasPendingCollect, "원점이 옮겨졌다고 실패한 착지를 새 이력으로 보면 안 된다")
+    }
+
     func testUserMoveAfterAFailedRestoreIsCollectedAgain() async {
         placeChrome(at: left)
         let controller = makeController()
