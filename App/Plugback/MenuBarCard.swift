@@ -99,7 +99,7 @@ struct Card: View {
                 Label("돌아가기", systemImage: "chevron.left").labelStyle(.iconOnly)
                     .frame(width: 28, height: 28)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardQuietStyle(palette: palette))
             .accessibilityIdentifier("card.manager.back")
             VStack(alignment: .leading, spacing: 2) {
                 Text("대상 앱 관리").font(.headline)
@@ -143,12 +143,12 @@ struct Card: View {
                     .foregroundStyle(palette.secondary).accessibilityHidden(true)
             }
             .frame(minHeight: 36)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 6).padding(.vertical, 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardQuietStyle(palette: palette))
         .accessibilityLabel("대상 앱 관리, \(summary)")
         .accessibilityIdentifier("card.manager.open")
-        .padding(.horizontal, layout.inset).padding(.vertical, 10)
+        .padding(.horizontal, layout.inset - 6).padding(.vertical, 6)
     }
 
     private var footer: some View {
@@ -165,7 +165,7 @@ struct Card: View {
                     .keyboardShortcut("q")
         }
         .font(.caption)
-        .buttonStyle(.plain)
+        .buttonStyle(CardQuietStyle(palette: palette))
         .foregroundStyle(palette.secondary)
         .padding(.horizontal, layout.inset).padding(.vertical, 6)
         .background(palette.background)
@@ -207,38 +207,82 @@ private struct ModernSettingsButton: View {
 }
 
 // 권한 없음 전용 화면 (US-010). 시스템 프롬프트는 사용자가 버튼을 눌렀을 때만.
-private struct PermissionOnboarding: View {
+// 무엇이 막혔는지, 어디서 켜는지, 다시 확인한 결과를 말한다 — 눌러도 아무 일 없는 버튼을 두지 않는다.
+struct PermissionOnboarding: View {
     let palette: CardPalette
-    let recheck: () -> Void
+    let recheck: () -> Bool
+    @State private var stillDenied = false
     @ScaledMetric(relativeTo: .title) private var badgeSize: CGFloat = 52
 
+    /// 시스템 설정 목록에 보이는 이름 — Debug 빌드는 「Plugback Debug」로 따로 등록된다.
+    private static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Plugback"
+
     var body: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                Circle().fill(palette.surface)
-                Image(systemName: "display")
-                    .font(.title.weight(.medium))
-                    .foregroundStyle(palette.accent)
+        VStack(spacing: 14) {
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle().fill(palette.surface)
+                    Image(systemName: "hand.raised")
+                        .font(.title.weight(.medium))
+                        .foregroundStyle(palette.accent)
+                }
+                .frame(width: badgeSize, height: badgeSize)
+                .accessibilityHidden(true)
+                Text("손쉬운 사용 권한이 필요합니다")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Text("창을 읽고 옮기려면 이 권한 하나만 필요합니다.\n허용하기 전에는 배치를 저장하거나 복원하지 않습니다.")
+                    .font(.callout).foregroundStyle(palette.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("화면 기록 권한은 요구하지 않습니다.")
+                    .font(.caption).foregroundStyle(palette.secondary)
             }
-            .frame(width: badgeSize, height: badgeSize)
-            .accessibilityHidden(true)
-            Text("손쉬운 사용 권한이 필요합니다")
-                .font(.headline)
-            Text("창을 읽고 옮기려면 이 권한 하나만 필요합니다.\n화면 기록 권한은 요구하지 않습니다.")
-                .font(.callout).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: 6) {
+                step(1, "아래 버튼으로 시스템 설정을 엽니다")
+                step(2, "개인정보 보호 및 보안 → 손쉬운 사용")
+                step(3, "목록에서 「\(Self.appName)」을 켭니다")
+            }
+            .font(.callout)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 8))
             Button { PermissionGate.requestPermission() } label: {
-                Label("시스템 설정 열기", systemImage: "gearshape")
+                Label("시스템 설정 열기", systemImage: "gearshape").frame(maxWidth: .infinity)
             }
-                .keyboardShortcut(.defaultAction)
+            .buttonStyle(CardActionStyle(palette: palette, prominent: true))
+            .keyboardShortcut(.defaultAction)
+            if stillDenied {
+                Label("아직 허용되지 않았습니다. 「\(Self.appName)」을 켠 뒤 다시 확인하세요.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(palette.text)
+                    .symbolRenderingMode(.multicolor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
-                Button("다시 확인") { recheck() }.font(.callout)
+                Button("다시 확인") {
+                    stillDenied = !recheck()
+                    if stillDenied { CardAnnouncer.post("아직 손쉬운 사용 권한이 허용되지 않았습니다") }
+                }
                 Spacer()
-                Button("종료") { NSApp.terminate(nil) }.font(.callout)
+                Button("종료") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             }
+            .buttonStyle(CardActionStyle(palette: palette, prominent: false))
         }
         .padding(20)
+    }
+
+    private func step(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("\(number)").font(.caption.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(palette.secondary)
+                .accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(number)단계, \(text)")
     }
 }
 

@@ -20,13 +20,14 @@ struct CardStatusView: View {
     let layout: CardLayout
     let palette: CardPalette
     @Environment(\.openWindow) private var openWindow
+    @State private var isVisible = false
 
     var body: some View {
         let facts = CardFacts(controller)
         let status = CardPresentation.status(facts)
+        let statusText = CardPresentation.statusText(status, facts: facts)
         VStack(alignment: .leading, spacing: 10) {
-            headline(CardPresentation.statusText(status, facts: facts),
-                     settlingAside: facts.isSettling && status != .settling)
+            headline(statusText, settlingAside: facts.isSettling && status != .settling)
             if !facts.openItems.isEmpty {
                 let showsLink: Bool = { if case .needsConfirmation = status { return false } else { return true } }()
                 CardRequestView(lines: CardPresentation.requestLines(facts.openItems),
@@ -58,6 +59,12 @@ struct CardStatusView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, layout.inset).padding(.vertical, 12)
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
+        // 열어 둔 카드에서 상태가 바뀌면 한 번 읽는다 — 카드를 여는 순간은 머리글 포커스가 이미 읽는다
+        .onChange(of: statusText) { text in
+            if isVisible { CardAnnouncer.post([text.title, text.detail].compactMap { $0 }.joined(separator: ". ")) }
+        }
     }
 
     private var titleFont: Font { layout == .status ? .title2 : .title3 }

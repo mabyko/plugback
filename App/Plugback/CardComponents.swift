@@ -316,3 +316,32 @@ struct CardAppTile: View {
         }
     }
 }
+
+/// 상태가 바뀐 순간 VoiceOver에 한 번 읽힌다. 카드가 열려 있는 동안의 변화는 포커스를 옮기지 않으면 들리지 않는다.
+enum CardAnnouncer {
+    static func post(_ text: String) {
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text,
+                                        .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+}
+
+/// 테두리 없는 보조 버튼(푸터·요약 행·돌아가기) — 마우스를 올리면 바탕이, 누르면 농도가, 키보드 포커스면 테두리가 바뀐다.
+struct CardQuietStyle: ButtonStyle {
+    let palette: CardPalette
+    @Environment(\.isEnabled) private var isEnabled
+    @FocusState private var focused: Bool
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: 6)
+                .fill(hovered && isEnabled ? palette.soft : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(focused ? palette.accent : Color.clear, lineWidth: 2))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+            .focused($focused)
+            .onHover { hovered = $0 }
+    }
+}
