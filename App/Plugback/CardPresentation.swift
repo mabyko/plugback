@@ -86,6 +86,7 @@ enum CardPresentation {
         case .spacesUnsupported: return "개별 Spaces 설정이 꺼져 있거나 확인 불가"
         case .windowOnAnotherSpace: return "창이 다른 Space에 있음 · 옮긴 뒤 다시 시도"
         case .windowCreationFailed: return "앱 실행·창 열기를 요청했으나 창을 확인하지 못함"
+        case .windowsUnreadable: return "앱이 창 목록 조회에 응답하지 않음 · 다시 시도"
         }
     }
 

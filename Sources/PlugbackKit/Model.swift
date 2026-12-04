@@ -220,6 +220,8 @@ public enum ConfirmationReason: Equatable, Sendable {
     case windowOnAnotherSpace
     /// 앱 실행·창 생성을 요청했으나 창을 확인하지 못했다.
     case windowCreationFailed
+    /// 앱이 창 목록 조회에 응답하지 않았다 — 창이 없다는 뜻이 아니다 (O07).
+    case windowsUnreadable
 }
 
 /// 미전송 조작을 보류한 이유.

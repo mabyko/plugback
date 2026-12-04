@@ -17,6 +17,8 @@ final class FakeWindowGateway: WindowGateway, WindowMoveSource {
     var runningBundleIDs: Set<String> = []
     /// 창 목록 조회에 실패한 것으로 보고할 앱 (O05·O07).
     var failedBundleIDs: Set<String> = []
+    /// 설정하면 failedBundleIDs는 이 횟수의 열거까지만 실패한다 — 연결 직후 한때의 조회 타임아웃.
+    var failingEnumerationCount: Int?
     private(set) var standardWindowsCalls = 0
     var standardWindowsDelay: TimeInterval = 0
     private(set) var standardWindowsHighWater = 0
@@ -28,6 +30,7 @@ final class FakeWindowGateway: WindowGateway, WindowMoveSource {
 
     func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo] {
         standardWindowsCalls += 1
+        if let failingEnumerationCount, standardWindowsCalls > failingEnumerationCount { failedBundleIDs = [] }
         standardWindowsInFlight += 1
         standardWindowsHighWater = max(standardWindowsHighWater, standardWindowsInFlight)
         defer { standardWindowsInFlight -= 1 }
