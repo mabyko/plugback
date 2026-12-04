@@ -49,6 +49,37 @@ final class EnumerationFailureTests: XCTestCase {
         XCTAssertEqual(results.first?.entries.first?.outcome, .moved, "같은 요청에서 다시 읽어 복원해야 한다")
     }
 
+    /// 다른 환경에서 닫힌 창의 앱이 창 없이 실행 중이다 — 「실행 중인 앱 창 되살리기」 대상. 처음 몇 번은 창 목록 조회가 실패한다.
+    private func reviveSession(failingEnumerations: Int) async -> (RestoreSession, FakeWindowGateway, UUID) {
+        let gateway = FakeWindowGateway()
+        let snapshot = WorkspaceSnapshot.flat(screen: external, apps: [("com.app", UnitRect(x: 0.5, y: 0.5, width: 0.4, height: 0.4))])
+        let library = makeLibrary(directory: dir, records: [.with(snapshot)])
+        let placementID = snapshot.placements[0].id
+        library.confirmLink(placementID: placementID, bundleID: "com.app", windowServerID: 500)
+        library.noteAppTerminated("com.app", currentKey: WorkspaceKey(screenIDs: ["elsewhere"]))
+        gateway.runningBundleIDs = ["com.app"]
+        gateway.failedBundleIDs = ["com.app"]
+        gateway.failingEnumerationCount = failingEnumerations
+        gateway.windowOnReopen["com.app"] = WindowInfo(id: 2, appBundleID: "com.app", appName: "App",
+                                                       frame: CGRect(x: 1100, y: 100, width: 300, height: 300), windowServerID: 12)
+        let session = RestoreSession(observation: DesktopObservation(gateway: gateway, spaceReader: nil),
+                                     gateway: gateway, library: library)
+        _ = await session.start(origin: .user, key: snapshot.key, screens: [external], environment: .init(
+            options: { RestoreOptions(reopenClosedApps: true, reviveWindowlessApps: true) }, spaceObservationEnabled: false))
+        return (session, gateway, placementID)
+    }
+
+    func testEnumerationRetryKeepsTheCreationPass() async {
+        let (session, gateway, placementID) = await reviveSession(failingEnumerations: 1)
+        XCTAssertEqual(gateway.openWindowCalls, ["com.app"])
+        XCTAssertEqual(session.outcome(of: placementID), .moved)
+    }
+
+    func testRepeatedEnumerationFailureNeverEndsAsNoWindow() async {
+        let (session, _, placementID) = await reviveSession(failingEnumerations: 2)
+        XCTAssertTrue(session.hasOpenItems, "생성할 기회를 잃은 자리를 종결 결과로 끝내면 「남은 창 복원」으로 다시 시도할 수 없다: \(String(describing: session.outcome(of: placementID)))")
+    }
+
     func testEnumerationFailurePlansNoWindowCreation() {
         let placement = WindowPlacement(bundleID: "com.app", displayName: "App", screenID: external.id, space: nil,
                                         unitRect: UnitRect(x: 0, y: 0, width: 0.5, height: 0.5))
