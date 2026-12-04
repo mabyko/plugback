@@ -80,6 +80,33 @@ final class EnumerationFailureTests: XCTestCase {
         XCTAssertTrue(session.hasOpenItems, "생성할 기회를 잃은 자리를 종결 결과로 끝내면 「남은 창 복원」으로 다시 시도할 수 없다: \(String(describing: session.outcome(of: placementID)))")
     }
 
+    func testOtherAppsCreationsDoNotUseUpTheRetriedAppsCreation() async {
+        // B를 실행하고(창 없음) 되살리는 두 회차 동안 A의 조회가 실패한다. 세 번째 샘플에서 A의 되살리기를 계획한다.
+        let gateway = FakeWindowGateway()
+        let snapshot = WorkspaceSnapshot.flat(screen: external, apps: [("com.a", UnitRect(x: 0, y: 0, width: 0.4, height: 0.4)),
+                                                                        ("com.b", UnitRect(x: 0.5, y: 0.5, width: 0.4, height: 0.4))])
+        let library = makeLibrary(directory: dir, records: [.with(snapshot)])
+        for (index, placement) in snapshot.placements.enumerated() {
+            library.confirmLink(placementID: placement.id, bundleID: placement.bundleID, windowServerID: CGWindowID(500 + index))
+            library.noteAppTerminated(placement.bundleID, currentKey: WorkspaceKey(screenIDs: ["elsewhere"]))
+        }
+        gateway.runningBundleIDs = ["com.a"]
+        gateway.failedBundleIDs = ["com.a"]
+        gateway.failingEnumerationCount = 2
+        gateway.launchable = ["com.b"]
+        gateway.windowOnReopen["com.a"] = WindowInfo(id: 2, appBundleID: "com.a", appName: "A",
+                                                     frame: CGRect(x: 1000, y: 0, width: 400, height: 400), windowServerID: 12)
+        gateway.windowOnReopen["com.b"] = WindowInfo(id: 3, appBundleID: "com.b", appName: "B",
+                                                     frame: CGRect(x: 1500, y: 500, width: 400, height: 400), windowServerID: 13)
+        let session = RestoreSession(observation: DesktopObservation(gateway: gateway, spaceReader: nil),
+                                     gateway: gateway, library: library)
+        _ = await session.start(origin: .user, key: snapshot.key, screens: [external], environment: .init(
+            options: { RestoreOptions(reopenClosedApps: true, reviveWindowlessApps: true) }, spaceObservationEnabled: false))
+        XCTAssertEqual(gateway.launchCalls, ["com.b"])
+        XCTAssertEqual(Set(gateway.openWindowCalls), ["com.a", "com.b"], "다른 앱의 생성이 A의 되살리기 기회를 썼다")
+        XCTAssertNotEqual(session.outcome(of: snapshot.placements[0].id), .skipped(.noWindow), "A의 자리가 종결 결과로 끝났다")
+    }
+
     func testEnumerationFailurePlansNoWindowCreation() {
         let placement = WindowPlacement(bundleID: "com.app", displayName: "App", screenID: external.id, space: nil,
                                         unitRect: UnitRect(x: 0, y: 0, width: 0.5, height: 0.5))
