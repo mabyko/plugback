@@ -178,6 +178,22 @@ final class AutoSaveTests: XCTestCase {
         XCTAssertFalse(controller.hasPendingCollect, "원점이 옮겨졌다고 실패한 착지를 새 이력으로 보면 안 된다")
     }
 
+    func testFailedLandingOutsideEveryScreenIsStillProtected() async {
+        placeChrome(at: left)
+        let controller = makeController()
+        controller.startWatching()
+        await controller.captureNow()
+
+        // 가운데가 어느 화면에도 없지만 일부는 외장 화면에 걸친 창
+        gateway.windowsList = [chrome(at: CGRect(x: 3600, y: 1000, width: 1200, height: 900))]
+        gateway.moveBehavior = .silentFail
+        await controller.restoreNow()
+        XCTAssertEqual(controller.lastResults.first?.failedCount, 1)
+
+        await controller.collectCandidate()
+        XCTAssertFalse(controller.hasPendingCollect, "어느 화면에도 가운데가 없는 착지도 새 이력이 아니다")
+    }
+
     func testUserMoveAfterAFailedRestoreIsCollectedAgain() async {
         placeChrome(at: left)
         let controller = makeController()
