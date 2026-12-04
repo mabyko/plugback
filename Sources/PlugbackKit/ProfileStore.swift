@@ -46,11 +46,12 @@ public final class ProfileStore {
             // 읽기 실패 ≠ 첫 실행 — 파일을 건드리지 않고 보고만 한다 (덮어쓰기 방지)
             return LoadOutcome(workspaces: [:], trouble: .unreadable, migratedFromLegacy: false)
         }
+        // 버전을 먼저 본다 — 이후 버전은 형식이 달라도 손상이 아니므로 백업·초기화하지 않는다 (DSK10)
+        if let version = try? JSONDecoder.plugback.decode(VersionEnvelope.self, from: data).version,
+           version > StoreFile.currentVersion {
+            return LoadOutcome(workspaces: [:], trouble: .unsupportedVersion(version), migratedFromLegacy: false)
+        }
         if let file = try? JSONDecoder.plugback.decode(StoreFile.self, from: data) {
-            guard file.version <= StoreFile.currentVersion else {
-                return LoadOutcome(workspaces: [:], trouble: .unsupportedVersion(file.version),
-                                   migratedFromLegacy: false)
-            }
             var out: [WorkspaceKey: WorkspaceRecord] = [:]
             for (raw, record) in file.workspaces {
                 guard let key = WorkspaceKey(raw: raw) else { continue }
@@ -127,6 +128,8 @@ public final class ProfileStore {
         )
         try JSONEncoder.plugback.encode(file).write(to: fileURL, options: .atomic)
     }
+
+    private struct VersionEnvelope: Decodable { let version: Int }
 }
 
 extension JSONDecoder {

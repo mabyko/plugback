@@ -59,6 +59,31 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("workspaces.json").path))
     }
 
+    @MainActor func testNewerFileVersionWithDifferentShapeIsPreservedNotReset() throws {
+        // 이후 버전이 형식을 바꿔도 손상으로 보고 백업·초기화하면 안 된다
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("workspaces.json")
+        let original = Data(#"{"version": 3, "workspaces": [{"id": "new-shape"}], "extra": true}"#.utf8)
+        try original.write(to: url)
+        let outcome = ProfileStore(directory: dir).load()
+        XCTAssertEqual(outcome.trouble, .unsupportedVersion(3))
+        XCTAssertTrue(outcome.workspaces.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: url), original)
+        let backups = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.contains("corrupted") }
+        XCTAssertEqual(backups, [])
+        XCTAssertTrue(WorkspaceLibrary(store: ProfileStore(directory: dir), isAutoSaveEnabled: true).isSaveBlocked)
+    }
+
+    func testCurrentVersionWithBrokenShapeIsStillTreatedAsCorrupt() throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(#"{"version": 2, "workspaces": [1, 2]}"#.utf8).write(to: dir.appendingPathComponent("workspaces.json"))
+        let outcome = ProfileStore(directory: dir).load()
+        guard case .corruptionBackedUp = try XCTUnwrap(outcome.trouble) else {
+            return XCTFail("\(String(describing: outcome.trouble))")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("workspaces.json").path))
+    }
+
     func testWriteFailureIsReported() throws {
         let store = ProfileStore(directory: dir)
         _ = store.load()
