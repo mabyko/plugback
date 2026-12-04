@@ -338,6 +338,8 @@ final class RestoreSession {
                 }
                 if performed { continue }
             }
+            // 화면 재구성 직후의 조회 타임아웃은 곧 풀린다 — 같은 요청에서 다시 읽는다.
+            if pass < 2, !sample.unavailableBundleIDs.isDisjoint(with: bundleIDs) { continue }
 
             // 결정 적용
             var creationFailedApps = Set<String>()
