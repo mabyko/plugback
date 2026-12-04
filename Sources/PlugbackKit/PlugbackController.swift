@@ -172,6 +172,7 @@ public final class PlugbackController: ObservableObject {
 
     private let library: WorkspaceLibrary
     private var libraryChanges: AnyCancellable?
+    private var diagnosticsChanges: AnyCancellable?
     /// 결과를 낸 마지막 실행 — 그 요청의 결과와 함께만 보인다.
     private var lastRun: (requestID: Int, at: Date)?
     /// 지금 작업 환경의 요청이 마지막으로 결과를 낸 시각. 다른 환경·이전 요청의 시각은 보이지 않는다.
@@ -646,6 +647,7 @@ public final class PlugbackController: ObservableObject {
             rememberedKey = library.allRecords.first { $0.saved?.screens.first?.id == remembered.id }?.key
         }
         libraryChanges = library.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        diagnosticsChanges = diagnostics.objectWillChange.sink { [weak self] in self?.objectWillChange.send() } // 설정 창의 진단 건수
     }
 
     /// 기존 설정의 한 번 이전 (7.1절). 명시적인 옛 선택은 보존하고, 새 키에 이미 값이 있으면 덮지 않는다.
