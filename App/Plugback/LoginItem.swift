@@ -20,8 +20,9 @@ enum LoginItem {
         #if !DEBUG
         let key = "didConfigureLoginItem"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
+        // 등록에 성공한 뒤에만 기록한다 — 첫 시도가 실패하면 다음 실행에서 다시 시도한다.
+        guard (try? SMAppService.mainApp.register()) != nil else { return }
         UserDefaults.standard.set(true, forKey: key)
-        try? SMAppService.mainApp.register()
         #endif
     }
 }

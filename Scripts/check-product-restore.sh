@@ -1,6 +1,6 @@
 #!/bin/sh
 # Product-contract probes kept separate from the current implementation's tests.
-# Expected to fail until the gaps in docs/PRODUCT_DESIGN_REVIEW.md are addressed.
+# Covers the contracts in docs/PRODUCT_DESIGN_REVIEW.md; all are expected to pass.
 set -eu
 
 review_repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

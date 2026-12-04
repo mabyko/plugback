@@ -148,7 +148,7 @@ enum CardPresentation {
 
     /// 작업 환경 이름 — 화면 표시 이름의 조합(A + B). 카드 헤더와 설정 창이 같은 이름을 쓴다.
     static func workspaceName(_ screens: [ScreenLabel]) -> String {
-        screens.map(screenName).joined(separator: " + ")
+        screens.map { screenName($0) }.joined(separator: " + ")
     }
 
     // MARK: - Space 그룹 — 번호는 화면 안의 일반 Space 현재 순서다

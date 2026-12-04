@@ -68,6 +68,7 @@ final class MissionControlWatcher {
     private let onClosed: () -> Void
     private var observer: AXObserver?
     private var dockApplication: AXUIElement?
+    private var dockPID: pid_t?
     private var wasOpen = false
     private var pending: DispatchWorkItem?
 
@@ -76,11 +77,16 @@ final class MissionControlWatcher {
         self.onClosed = onClosed
     }
 
+    /// 이미 붙어 있으면 아무것도 하지 않는다. Dock이 다시 시작됐으면(pid 변경) 옛 관찰을 떼고 새 Dock에 붙는다.
     func start() {
-        guard observer == nil, AXIsProcessTrusted(),
+        guard AXIsProcessTrusted(),
               let pid = NSWorkspace.shared.runningApplications.first(where: {
                   $0.bundleIdentifier == "com.apple.dock"
               })?.processIdentifier else { return }
+        if observer != nil {
+            guard pid != dockPID else { return }
+            stop()
+        }
 
         var created: AXObserver?
         guard AXObserverCreate(pid, missionControlAXCallback, &created) == .success,
@@ -106,6 +112,7 @@ final class MissionControlWatcher {
 
         observer = created
         dockApplication = application
+        dockPID = pid
         CFRunLoopAddSource(
             CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .defaultMode
         )
@@ -127,6 +134,7 @@ final class MissionControlWatcher {
         )
         self.observer = nil
         self.dockApplication = nil
+        dockPID = nil
     }
 
     fileprivate func treeChanged() {
@@ -154,6 +162,7 @@ final class MissionControlWatcher {
         of element: AXUIElement, identifier: String, depth: Int = 0
     ) -> AXUIElement? {
         guard depth <= 12 else { return nil }
+        AXUIElementSetMessagingTimeout(element, 0.25) // 메인 스레드에서 돈다 — 응답 없는 Dock이 UI를 기본 한도만큼 막지 않게 한다
         var value: CFTypeRef?
         if AXUIElementCopyAttributeValue(
             element, "AXIdentifier" as CFString, &value

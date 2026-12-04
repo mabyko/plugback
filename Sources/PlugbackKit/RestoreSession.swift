@@ -96,8 +96,6 @@ final class RestoreSession {
         return !pausedIDs.isDisjoint(with: openPlacementIDs(in: request))
     }
 
-    var isActive: Bool { request != nil }
-
     /// 현재 요청의 결과 — 화면 순서대로, 저장 창마다 한 항목. 아직 판정하지 않은 항목은 넣지 않는다.
     var results: [RestoreResult] {
         guard let request else { return [] }
@@ -343,8 +341,9 @@ final class RestoreSession {
             }
 
             // 결정 적용
-            var creationFailedApps = Set<String>()
-            for key in current.creationAttempted { creationFailedApps.insert(String(key.split(separator: "|")[0])) }
+            // 생성을 시도했는데도 창이 없거나 앱이 꺼져 있으면 생성 실패다.
+            var creationAttemptedApps = Set<String>()
+            for key in current.creationAttempted { creationAttemptedApps.insert(String(key.split(separator: "|")[0])) }
             var moves: [(UUID, Int, CGWindowID?, CGRect, Bool)] = []
             for placement in current.source.placements where targetSet.contains(placement.id) {
                 guard !Self.isTerminal(current.outcomes[placement.id]) else { continue }
@@ -359,7 +358,7 @@ final class RestoreSession {
                     continue
                 case .outcome(let outcome):
                     var final = outcome
-                    if creationFailedApps.contains(placement.bundleID) {
+                    if creationAttemptedApps.contains(placement.bundleID) {
                         switch outcome {
                         case .skipped(.appNotRunning), .skipped(.noWindow):
                             final = .needsConfirmation(.windowCreationFailed)

@@ -84,6 +84,25 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("workspaces.json").path))
     }
 
+    func testInconsistentRecordIsTreatedAsCorrupt() throws {
+        // 손으로 고친 파일 — 같은 화면이 두 번 있으면 이후 내용 비교가 트랩해 앱이 매번 죽는다
+        let snapshot = WorkspaceSnapshot.flat(screen: screen, apps: [("com.chrome", UnitRect(x: 0, y: 0, width: 1, height: 1))])
+        var duplicated = snapshot
+        duplicated.screens.append(snapshot.screens[0])
+        try ProfileStore(directory: dir).save([snapshot.key: .with(duplicated)])
+        guard case .corruptionBackedUp = try XCTUnwrap(ProfileStore(directory: dir).load().trouble) else {
+            return XCTFail("화면이 중복된 기록을 그대로 불러왔다")
+        }
+    }
+
+    func testRecordUnderAnotherKeyIsTreatedAsCorrupt() throws {
+        let snapshot = WorkspaceSnapshot.flat(screen: screen, apps: [("com.chrome", UnitRect(x: 0, y: 0, width: 1, height: 1))])
+        try ProfileStore(directory: dir).save([WorkspaceKey(screenIDs: ["other"]): .with(snapshot)])
+        guard case .corruptionBackedUp = try XCTUnwrap(ProfileStore(directory: dir).load().trouble) else {
+            return XCTFail("키와 다른 기록을 그대로 불러왔다")
+        }
+    }
+
     func testWriteFailureIsReported() throws {
         let store = ProfileStore(directory: dir)
         _ = store.load()

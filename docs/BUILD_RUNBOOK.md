@@ -13,7 +13,7 @@
 | 항목    | 값                                       |
 | ----- | --------------------------------------- |
 | macOS | 13 이상 (`LSMinimumSystemVersion`)        |
-| Xcode | 16 이상. `xcode-select -p`가 Xcode를 가리킬 것        |
+| Xcode | 26 이상(`SWIFT_DEFAULT_ACTOR_ISOLATION` 등 Xcode 26 설정을 쓴다. 27.2에서 검증). `xcode-select -p`가 Xcode를 가리킬 것 |
 | 하드웨어  | 외장 화면 1대. 이 제품의 동작은 외장 화면 없이는 확인할 수 없다  |
 
 
@@ -43,7 +43,7 @@ ln -s /path/to/main/checkout/App/Config/Local.xcconfig App/Config/Local.xcconfig
 swift test   # PlugbackKit — 정책 전부, 앱 빌드 없이
 ```
 
-판정: `Executed N tests, with 0 failures`. 5초 안에 끝난다. 실패하면 3번으로 넘어가지 않는다.
+판정: `Executed N tests, with 0 failures`. 15초 안팎이 걸린다(2026-12 실측 약 13초). 실패하면 3번으로 넘어가지 않는다.
 `CollectTriggerTests`는 독립 알림 센터를 주입해 실행 중 앱 전환과 분리해서 검사한다.
 
 제품 계약 검사(R1–R6·잠금 순서)는 별도 임시 패키지에서 돈다:

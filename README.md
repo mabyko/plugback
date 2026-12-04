@@ -56,7 +56,8 @@ to compare layouts with 8 or 20 apps, or read the
 
 ## Build from source
 
-Requires macOS 13+ and Xcode 16+. There is no signed release yet, so building
+Runs on macOS 13+. Building needs Xcode 26+ (the project uses Xcode 26 build
+settings such as `SWIFT_DEFAULT_ACTOR_ISOLATION`; verified with Xcode 27.2). There is no signed release yet, so building
 it yourself is the only way to run it.
 
 ```sh

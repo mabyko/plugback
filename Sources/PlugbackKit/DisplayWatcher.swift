@@ -90,9 +90,6 @@ public final class DisplayWatcher {
         // ponytail: 앱 수명과 같이 사는 객체라 구독 해제 경로는 만들지 않는다.
     }
 
-    /// 비공식 세션 키의 잠금 판정 — 판정 불가는 잠금으로 보지 않는다. 판정 불가 시의 보류는 컨트롤러의 실행 게이트가 맡는다.
-    public nonisolated static func screenIsLocked() -> Bool { ScreenLock.current() == .locked }
-
     // internal — 테스트가 알림 없이 직접 주입한다.
     func screenParametersChanged() {
         if !isSettling { onRawChange() }
