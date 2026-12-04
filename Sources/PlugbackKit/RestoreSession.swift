@@ -188,11 +188,6 @@ final class RestoreSession {
         request = current
     }
 
-    /// 요청을 끝낸다 (Plugback 종료·작업 환경 변경 뒤 새 요청 없음). 결과 표시는 컨트롤러가 보관한다.
-    func end(reason: CancelReason) {
-        cancel(reason: reason)
-    }
-
     // MARK: - 실행
 
     private enum Gate { case proceed, hold(HoldReason), pause, invalid }

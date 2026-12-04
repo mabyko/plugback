@@ -126,14 +126,14 @@ public final class DisplayWatcher {
         knownExternalIDs = current // 제거·복귀도 기준선에 반영 — 다음 비교의 기준 (F-01.3)
         let arrivedLocked = changeArrivedWhileLocked
         changeArrivedWhileLocked = false
-        // 제거는 잠자기 억제를 타지 않는다. 순서도 제거가 먼저다 —
+        // 제거 통지는 잠자기 억제를 타지 않는다(남은 환경의 자동 복원만 억제한다). 순서도 제거가 먼저다 —
         // 화면을 바꿔 끼우면 확정이 재복원보다 앞서야 직전 배치를 잃지 않는다.
         if !removed.isEmpty { onExternalScreensRemoved(removed) }
         deferredIDs = deferredIDs.intersection(current) // 잠금 중에 도로 뽑은 화면은 미룰 것이 없다
 
         let pendingIDs = added.union(deferredIDs)
         guard !pendingIDs.isEmpty else {
-            onSettled(removed.isEmpty ? .unchanged : .changed(automaticRestore: true))
+            onSettled(removed.isEmpty ? .unchanged : .changed(automaticRestore: Date() >= suppressUntil))
             return
         }
         // 잠금 판정이 억제 판정보다 위다. 덮개를 열며 꽂는 흐름은 연결이 곧 잠자기 해제라

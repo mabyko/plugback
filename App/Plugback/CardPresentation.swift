@@ -83,7 +83,6 @@ enum CardPresentation {
         case .closureUnknown: return "저장된 창을 현재 확인할 수 없음 · 닫힌 시점을 알 수 없어 열지 않음"
         case .spaceMissing: return "저장한 Space를 현재 찾을 수 없음"
         case .spaceUnavailable: return "Space 상태를 확인할 수 없음"
-        case .spacesUnsupported: return "개별 Spaces 설정이 꺼져 있거나 확인 불가"
         case .windowOnAnotherSpace: return "창이 다른 Space에 있음 · 옮긴 뒤 다시 시도"
         case .windowCreationFailed: return "앱 실행·창 열기를 요청했으나 창을 확인하지 못함"
         }

@@ -72,6 +72,7 @@ final class PlugbackAppDelegate: NSObject, NSApplicationDelegate {
         while true {
             switch controller.prepareForTermination() {
             case .proceed:
+                controller.commitTermination()
                 return .terminateNow
             case .saveFailed:
                 let alert = NSAlert()
@@ -83,7 +84,9 @@ final class PlugbackAppDelegate: NSObject, NSApplicationDelegate {
                 NSApp.activate(ignoringOtherApps: true)
                 switch alert.runModal() {
                 case .alertFirstButtonReturn: continue
-                case .alertSecondButtonReturn: return .terminateNow
+                case .alertSecondButtonReturn:
+                    controller.commitTermination()
+                    return .terminateNow
                 default: return .terminateCancel
                 }
             }

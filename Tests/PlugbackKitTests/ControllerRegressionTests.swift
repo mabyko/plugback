@@ -340,10 +340,10 @@ final class ControllerRegressionTests: XCTestCase {
         XCTAssertEqual(settles.last, .changed(automaticRestore: false))
         XCTAssertEqual(appeared, 0, "기존 등장 콜백의 억제는 그대로다")
 
-        provider.screensList = [builtin, extA] // 제거는 억제를 타지 않는다
+        provider.screensList = [builtin, extA] // 깨어날 때 늦게 붙는 화면처럼 제거만 있는 회차도 자동 복원을 억제한다 (US-009 AC-1)
         watcher.screenParametersChanged()
         await wait(0.08)
-        XCTAssertEqual(settles.last, .changed(automaticRestore: true))
+        XCTAssertEqual(settles.last, .changed(automaticRestore: false))
 
         await wait(0.2) // 억제 창이 끝난다
         locked = true // 잠긴 채 연결 — 해제 뒤로 미룬다
@@ -657,7 +657,7 @@ final class ControllerRegressionTests: XCTestCase {
 
         try blockWrites()
         XCTAssertEqual(controller.prepareForTermination(), .saveFailed)
-        // 「저장하지 않고 종료」 — 그 사이 쓰기가 가능해져도 종료 알림이 다시 쓰지 않는다
+        controller.commitTermination() // 「저장하지 않고 종료」 — 그 사이 쓰기가 가능해져도 종료 알림이 다시 쓰지 않는다
         try FileManager.default.removeItem(at: dir)
         controller.willTerminate()
         XCTAssertNil(stored(WorkspaceKey(screenIDs: [extA.id])))
