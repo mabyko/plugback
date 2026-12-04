@@ -245,7 +245,10 @@ final class RestoreSession {
         await observation.drain()
         guard isValid() else { return nil }
 
-        for pass in 0..<3 {
+        // 생성 2회와 조회 재시도 1회는 서로의 몫을 쓰지 않는다 — 마지막 샘플은 결정만 적용한다.
+        var creationRounds = 0
+        var enumerationRetries = 0
+        while true {
             let sample = await observation.sample(includeSpaces: environment.spaceObservationEnabled)
             guard isValid(), var current = request else { return nil }
             let bundleIDs = Set(current.source.placements.filter { targetSet.contains($0.id) }.map(\.bundleID))
@@ -274,7 +277,7 @@ final class RestoreSession {
 
             // 실행·생성은 옵션과 닫힌 환경 판정을 통과한 앱에만, 요청당 한 번씩. 요청 직전 최신 설정을 다시 본다 (RQ25).
             let creations = plan.creations.filter { bundleIDs.contains($0.key) }
-            if !creations.isEmpty, pass < 2 {
+            if !creations.isEmpty, creationRounds < 2 {
                 var performed = false
                 for (bundleID, creation) in creations.sorted(by: { $0.key < $1.key }) {
                     let unsent = targetIDs.filter { current.outcomes[$0].map(Self.isTerminal) != true }
@@ -336,10 +339,13 @@ final class RestoreSession {
                         ), "\(id)|\(bundleID)|\(kind)")
                     }
                 }
-                if performed { continue }
+                if performed { creationRounds += 1; continue }
             }
-            // 화면 재구성 직후의 조회 타임아웃은 곧 풀린다 — 같은 요청에서 다시 읽는다.
-            if pass < 2, !sample.unavailableBundleIDs.isDisjoint(with: bundleIDs) { continue }
+            // 화면 재구성 직후의 조회 타임아웃은 곧 풀린다 — 같은 요청에서 한 번 다시 읽는다.
+            if enumerationRetries < 1, !sample.unavailableBundleIDs.isDisjoint(with: bundleIDs) {
+                enumerationRetries += 1
+                continue
+            }
 
             // 결정 적용
             var creationFailedApps = Set<String>()
