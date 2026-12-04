@@ -63,7 +63,7 @@ enum SpaceProbe {
     }
 
     private static func runReaderAndTerminate() async {
-        let windows = await AXWindowGateway().standardWindows(of: nil)
+        let windows = await AXWindowGateway().standardWindows(of: nil).windows
         let windowIDs = windows.compactMap(\.windowServerID)
         let result = await SpaceReader().stableSnapshot(windowServerIDs: windowIDs)
         let report: ReaderProbeReport

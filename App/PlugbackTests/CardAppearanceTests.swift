@@ -487,14 +487,15 @@ private final class CardDesktopFixture: WindowGateway, ScreenProvider, SpaceRead
         [ScreenInfo(id: "preview", name: "Studio Display",
                     frame: CGRect(x: 0, y: 0, width: 2560, height: 1440), isBuiltin: false)]
     }
-    func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo] {
-        return applications.enumerated().compactMap { index, app in
+    func standardWindows(of bundleIDs: [String]?) async -> (windows: [WindowInfo], failedBundleIDs: Set<String>) {
+        let windows = applications.enumerated().compactMap { index, app -> WindowInfo? in
             guard index / appsPerSpace + 1 == currentSpace else { return nil }
             guard bundleIDs == nil || bundleIDs!.contains(app.0) else { return nil }
             return WindowInfo(id: index + 1, appBundleID: app.0, appName: app.1,
                               frame: CGRect(x: index * 100, y: 100, width: 800, height: 900),
                               windowServerID: UInt32(index + 1))
         }
+        return (windows, [])
     }
     func move(windowID: Int, to frame: CGRect) async -> CGRect? { frame }
     func isRunning(bundleID: String) async -> Bool { true }
