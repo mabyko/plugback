@@ -214,8 +214,6 @@ public enum ConfirmationReason: Equatable, Sendable {
     case spaceMissing
     /// Space 상태를 확인할 수 없다 (snapshot 없음·판정 불가).
     case spaceUnavailable
-    /// 개별 Spaces 설정이 꺼져 있거나 확인할 수 없다 (D6).
-    case spacesUnsupported
     /// 후보 창이 목적 화면의 다른 Space에 있다 — 사용자가 옮긴 뒤 재개 (P05).
     case windowOnAnotherSpace
     /// 앱 실행·창 생성을 요청했으나 창을 확인하지 못했다.

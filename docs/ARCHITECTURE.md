@@ -129,7 +129,7 @@ CaptureEngine과 RestoreEngine은 게이트웨이를 모른다 — 이미 열거
 - 카드는 `MenuBarExtra(.window)`, 「복원 확인」은 `Window` 씬, 설정은 `Settings` 씬. 표현 매핑은 `CardPresentation`이 맡고 App 테스트 타깃이 전 분기를 검증한다. 화면 표시 이름·Space 번호·대기 줄·사유 문구는 여기서만 만든다. 앱 목록은 화면마다 「지금 화면에 있는 앱 / 화면에 없는 저장 앱 / 제외한 앱」 세 묶음이며(F-05.3), 컨트롤러의 `ScreenSection`이 저장본과 마지막 관찰의 표준 창 목록에서 파생한다.
 - `MenuBarCard`는 화면 조립·내부 탐색을 맡는다. `CardStatusView`는 상태·다음 행동·소스·결과, `CardRequestView`는 남은 항목 안내, `CardAppBrowser`는 앱 선택·탐색을 맡는다. `CardFacts`를 입력으로 한 순수 표시 계산이 문구·우선순위·버튼을 정하며, 별도 ViewModel이나 상태 저장소를 만들지 않는다. 기존 네 가지 모양 선택은 유지한다.
 - 앱 델리게이트가 정상 종료 전 저장을 판정한다 — 실패하면 종료를 취소하고 재시도·저장 없이 종료를 묻는다.
-  * `prepareForTermination`이 판정한 뒤 `willTerminate`는 다시 저장하지 않는다. 델리게이트 판정이 없었던 종료만 호환 경로에서 저장한다.
+  * `prepareForTermination`은 저장만 한다. 종료가 확정되면(저장 성공 또는 「저장하지 않고 종료」) 델리게이트가 `commitTermination`을 불러 남은 복원을 멈추고, 그 뒤 `willTerminate`는 다시 저장하지 않는다. 「취소」하면 남은 복원 요청은 그대로다. 델리게이트 판정이 없었던 종료만 호환 경로에서 저장한다.
 
 ## 3. 심 (Seam)
 

@@ -975,15 +975,19 @@ public final class PlugbackController: ObservableObject {
     }
 
     /// 정상 종료 전 — 자동 저장 ON이고 저장할 변경이 있으면 마지막 유효 이력을 저장한다 (4.4절).
-    /// 종료 저장은 applicationShouldTerminate에서 이 호출과 실패 안내의 선택으로만 정한다 — willTerminate는 다시 쓰지 않는다.
+    /// 저장만 한다. 종료가 확정되면 `commitTermination()`을 부른다 — 실패 안내에서 「취소」하면 앱은 그대로 돈다.
     public func prepareForTermination() -> TerminationOutcome {
-        terminationPrepared = true
-        restoreSession.end(reason: .newRequest)
         guard autoSave, !isSaveBlocked else { return .proceed }
         switch library.confirmAll() {
         case .failed: return .saveFailed
         case .saved, .nothingToSave, .disabled: return .proceed
         }
+    }
+
+    /// 종료 확정 — 남은 복원을 멈추고, willTerminate가 「저장하지 않고 종료」 뒤에 다시 쓰지 않게 한다 (P5).
+    public func commitTermination() {
+        terminationPrepared = true
+        restoreSession.drop()
     }
 
     /// willTerminate — applicationShouldTerminate를 거치지 않은 종료에서만 마지막으로 확정한다.
@@ -1020,10 +1024,8 @@ public final class PlugbackController: ObservableObject {
         guard let key = currentWorkspace else { return .notConnected }
         guard !isRestoring else { return .alreadyRestoring }
         guard library.saved(for: key) != nil else { return .restored([]) }
-        if spaceObservationEnabled {
-            let support = determineSpacesSupport(latestSnapshot)
-            guard support == .separateSpaces else { return .spacesUnsupported(support) }
-        }
+        let support = determineSpacesSupport(latestSnapshot)
+        guard support == .separateSpaces else { return .spacesUnsupported(support) }
         return .restored(await performRestore(origin: .user, key: key))
     }
 
@@ -1114,8 +1116,11 @@ public final class PlugbackController: ObservableObject {
 
     /// 복원·재개 실행의 유일한 경로 — 끝나는 모든 경로에서 실행 중 미룬 일을 처리한다 (T2·T5).
     private func execute(_ run: () async -> [RestoreResult]?) async -> [RestoreResult] {
+        // D6 — 자동 시작·재개도 공유 Spaces에서는 보류한다. 위치 전용 복원으로 조용히 바꾸지 않는다 (F-01.5).
+        let supported = determineSpacesSupport(latestSnapshot) == .separateSpaces
+        if !supported { restoreSession.cancel(reason: .spacesUnsupported) }
         isRestoring = true
-        let results = await run()
+        let results = supported ? await run() : nil
         // 후속 환경의 새 요청이 시작되기 전에, 이번 명령의 취소 결과까지 고정한다.
         let reply = results ?? restoreSession.results
         isRestoring = false
