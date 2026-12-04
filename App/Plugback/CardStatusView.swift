@@ -62,8 +62,8 @@ struct CardStatusView: View {
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         // 열어 둔 카드에서 상태가 바뀌면 한 번 읽는다 — 카드를 여는 순간은 머리글 포커스가 이미 읽는다
-        .onChange(of: statusText.title) { title in
-            if isVisible { CardAnnouncer.post([title, statusText.detail].compactMap { $0 }.joined(separator: ". ")) }
+        .onChange(of: statusText) { text in
+            if isVisible { CardAnnouncer.post([text.title, text.detail].compactMap { $0 }.joined(separator: ". ")) }
         }
     }
 
