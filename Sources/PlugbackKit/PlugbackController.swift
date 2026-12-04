@@ -612,7 +612,8 @@ public final class PlugbackController: ObservableObject {
     private var selfMoves: [CGWindowID: Date] = [:]
     /// 복원이 남긴 착지 위치 — 사용자가 옮기기 전까지 새 이력으로 승격하지 않는다 (R5·A09).
     /// 화면 원점 기준이다 — 덮개를 닫거나 배치를 바꿔 전역 원점이 옮겨져도 같은 착지로 본다.
-    private var restoreLandings: [CGWindowID: (screenID: String, frame: CGRect)] = [:]
+    /// 가운데가 어느 화면에도 없으면 screenID 없이 전역 좌표로 둔다.
+    private var restoreLandings: [CGWindowID: (screenID: String?, frame: CGRect)] = [:]
 
     private let collectInterval: TimeInterval
     public init(gateway: WindowGateway, screenProvider: ScreenProvider, store: ProfileStore,
@@ -950,10 +951,13 @@ public final class PlugbackController: ObservableObject {
         // 복원이 남긴 착지 위치는 사용자가 옮기기 전까지 새 이력이 아니다 — 그 창은 이번 관찰에서 뺀다.
         let allScreens = screenProvider.screens()
         let frozen = Set(sample.windows.compactMap { window -> CGWindowID? in
-            guard let wsid = window.windowServerID, let landing = restoreLandings[wsid],
-                  let screen = allScreens.first(where: { $0.id == landing.screenID }),
-                  RestoreEngine.approximatelyEqual(landing.frame.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY),
-                                                   window.frame) else { return nil }
+            guard let wsid = window.windowServerID, let landing = restoreLandings[wsid] else { return nil }
+            var frame = landing.frame
+            if let screenID = landing.screenID {
+                guard let screen = allScreens.first(where: { $0.id == screenID }) else { return nil }
+                frame = frame.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY)
+            }
+            guard RestoreEngine.approximatelyEqual(frame, window.frame) else { return nil }
             return wsid
         })
         let filtered = DesktopObservation.Sample(
@@ -1126,9 +1130,11 @@ public final class PlugbackController: ObservableObject {
         // 복원이 옮긴(또는 옮기려다 실패한) 창의 착지 위치를 기억한다 — 다음 수집이 이를 새 이력으로 승격하지 않는다.
         let allScreens = screenProvider.screens() // 내장 화면에 남은 착지도 보호한다
         for (wsid, frame) in restoreSession.landings {
-            guard let screen = allScreens.first(where: { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) })
-            else { continue }
-            restoreLandings[wsid] = (screen.id, frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY))
+            if let screen = allScreens.first(where: { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }) {
+                restoreLandings[wsid] = (screen.id, frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY))
+            } else {
+                restoreLandings[wsid] = (nil, frame)
+            }
         }
         if results != nil, let id = restoreSession.request?.id { lastRun = (id, Date()) }
         publishResults()
