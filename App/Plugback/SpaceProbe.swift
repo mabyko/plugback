@@ -11,18 +11,6 @@ import PlugbackKit
 /// read/watch는 조회만 하고, `--space-relocation-probe`의 명시적 확인 뒤에만 A→B→A를
 /// 한 번 수행한다.
 @MainActor
-final class SpaceProbeAppDelegate: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        guard SpaceProbe.isRequested else { return }
-        if SpaceProbe.isWatchRequested {
-            SpaceProbe.startWatching()
-        } else {
-            SpaceProbe.runAndTerminate()
-        }
-    }
-}
-
-@MainActor
 enum SpaceProbe {
     static let isReaderRequested = ProcessInfo.processInfo.arguments.contains("--space-reader-probe")
     static let isWatchRequested = ProcessInfo.processInfo.arguments.contains("--space-probe-watch")

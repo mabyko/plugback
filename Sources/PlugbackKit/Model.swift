@@ -292,18 +292,7 @@ public struct RestoreResult: Equatable, Sendable {
     public var skippedCount: Int {
         entries.filter { if case .skipped = $0.outcome { return true } else { return false } }.count
     }
-    public var waitingCount: Int {
-        entries.filter {
-            switch $0.outcome {
-            case .awaitingVisit, .awaitingSpaceMove, .held: return true
-            default: return false
-            }
-        }.count
-    }
     public var confirmationCount: Int {
         entries.filter { if case .needsConfirmation = $0.outcome { return true } else { return false } }.count
-    }
-    public var cancelledCount: Int {
-        entries.filter { if case .cancelled = $0.outcome { return true } else { return false } }.count
     }
 }

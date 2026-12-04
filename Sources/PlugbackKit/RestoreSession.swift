@@ -96,8 +96,6 @@ final class RestoreSession {
         return !pausedIDs.isDisjoint(with: openPlacementIDs(in: request))
     }
 
-    var isActive: Bool { request != nil }
-
     /// 현재 요청의 결과 — 화면 순서대로, 저장 창마다 한 항목. 아직 판정하지 않은 항목은 넣지 않는다.
     var results: [RestoreResult] {
         guard let request else { return [] }
