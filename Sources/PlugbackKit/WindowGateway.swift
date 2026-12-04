@@ -11,10 +11,8 @@ public protocol WindowGateway: Sendable {
     /// 실행 중이 아닌 앱은 결과에 나타나지 않는다. 앱 실행은 `launch`만 한다.
     /// 창 ID의 수명: **마지막 열거가 돌려준 ID만 유효하다.** 다시 열거하면 이전 ID는
     /// 죽은 것으로 취급하라 — 어댑터에 따라 조용히 다른 창을 가리킬 수 있다.
-    func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo]
-
-    /// 마지막 열거에서 창 목록을 읽지 못한 앱. 조회 실패는 「창 없음」이 아니다 (O05·O07).
-    func enumerationFailures() async -> Set<String>
+    /// failedBundleIDs는 이 열거에서 창 목록을 읽지 못한 앱이다. 조회 실패는 「창 없음」이 아니다 (O05·O07).
+    func standardWindows(of bundleIDs: [String]?) async -> (windows: [WindowInfo], failedBundleIDs: Set<String>)
 
     /// 지금 존재하는 창 전부의 WindowServer ID — 다른 Space·최소화·숨김 창을 포함한다.
     /// 표준 창 열거(AX)는 다른 Space의 창을 빼먹으므로 닫힘 판정은 이 집합으로만 한다. nil은 알 수 없음이다.
@@ -48,7 +46,6 @@ public protocol WindowGateway: Sendable {
 }
 
 public extension WindowGateway {
-    func enumerationFailures() async -> Set<String> { [] }
     func existingWindowServerIDs() async -> Set<CGWindowID>? { nil }
     func launch(bundleID: String) async -> Bool { false }
     func openAdditionalWindow(bundleID: String) async -> Bool { false }

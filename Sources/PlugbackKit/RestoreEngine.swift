@@ -223,6 +223,11 @@ enum RestoreEngine {
 
         // 3. 창이 부족한 자리 — 닫힌 환경과 다시 열기 옵션 (D9·3.5절)
         guard !remaining.isEmpty else { return }
+        // 조회 실패는 창 부재가 아니다 — 생성하지 않고, 다시 판정할 수 있게 비종결로 둔다 (O07).
+        if input.unavailableBundleIDs.contains(bundleID) {
+            for (placement, _) in remaining { plan.decisions[placement.id] = .outcome(.needsConfirmation(.windowsUnreadable)) }
+            return
+        }
         let running = input.runningBundleIDs.contains(bundleID)
         let options = input.options
         let attempted = { (kind: String) in input.creationAttempted.contains("\(bundleID)|\(kind)") }

@@ -14,7 +14,6 @@ private typealias AXUIElementGetWindowFunction = @convention(c) (
 public actor AXWindowGateway: WindowGateway, WindowMoveSource {
     private var refs: [Int: AXUIElement] = [:]
     private var nextID = 1
-    private var lastEnumerationFailures: Set<String> = []
     /// openWindow·launch가 창 등장을 기다리는 한도. 무거운 앱의 실측에 맞춰 조정하는 보정 노브.
     private let windowWaitDeadline: TimeInterval
     /// 창 목록 조회가 한도를 넘겼을 때 한 번만 쓰는 재시도 한도 (F-02.4의 250ms는 평시 한도다).
@@ -39,11 +38,7 @@ public actor AXWindowGateway: WindowGateway, WindowMoveSource {
         )
     }
 
-    public func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo] {
-        // ID 수명 계약: 마지막 열거만 유효 — 이전 열거의 참조를 비워 죽은 ID가
-        // 조용히 성공하는 것을 막고, 장기 실행 시 refs의 무한 증식도 막는다.
-        refs.removeAll()
-        lastEnumerationFailures.removeAll()
+    public func standardWindows(of bundleIDs: [String]?) async -> (windows: [WindowInfo], failedBundleIDs: Set<String>) {
         // 앱 목록은 NSWorkspace(메인)에서 한 번에 — AX 순회는 actor 실행기에서
         let apps: [(pid: pid_t, bundleID: String, name: String, hidden: Bool)] = await MainActor.run {
             NSWorkspace.shared.runningApplications.compactMap { app in
@@ -53,7 +48,12 @@ public actor AXWindowGateway: WindowGateway, WindowMoveSource {
             }
         }
 
+        // ID 수명 계약: 마지막 열거만 유효 — 이전 열거의 참조를 비워 죽은 ID가
+        // 조용히 성공하는 것을 막고, 장기 실행 시 refs의 무한 증식도 막는다.
+        // 메인 홉(재진입 지점) 뒤에 비워야 겹친 열거의 참조가 섞이지 않는다.
+        refs.removeAll()
         var result: [WindowInfo] = []
+        var failures: Set<String> = []
         for app in apps {
             let appElement = AXUIElementCreateApplication(app.pid)
             // 앱 하나가 응답하지 않아도 멈추는 시간의 한도 (F-02.4, 초기값 250ms)
@@ -66,7 +66,7 @@ public actor AXWindowGateway: WindowGateway, WindowMoveSource {
                 windows = copy(appElement, kAXWindowsAttribute)
             }
             guard let windows else {
-                lastEnumerationFailures.insert(app.bundleID) // 조회 실패를 창 0개로 기록하지 않는다 (O07)
+                failures.insert(app.bundleID) // 조회 실패를 창 0개로 기록하지 않는다 (O07)
                 continue
             }
             for element in windows {
@@ -91,10 +91,8 @@ public actor AXWindowGateway: WindowGateway, WindowMoveSource {
                                          windowServerID: windowServerID, title: title))
             }
         }
-        return result
+        return (result, failures)
     }
-
-    public func enumerationFailures() async -> Set<String> { lastEnumerationFailures }
 
     /// 공개 API — 모든 Space·최소화·숨김 창을 포함한 WindowServer 창 목록. 창 이름은 읽지 않는다.
     public func existingWindowServerIDs() async -> Set<CGWindowID>? {
@@ -167,7 +165,7 @@ public actor AXWindowGateway: WindowGateway, WindowMoveSource {
     public func openAdditionalWindow(bundleID: String) async -> Bool {
         // ponytail: 범용 「새 창」 API는 없다. 앱의 메뉴 막대에서 파일 > 새 창(New Window) 항목을 AX로 누른다 —
         // 앱마다 항목 이름·지원이 다르므로 실기기 검증 항목이다. 못 찾으면 false로 사유를 남긴다.
-        let before = await standardWindows(of: [bundleID]).count
+        let before = await standardWindows(of: [bundleID]).windows.count
         let pid: pid_t? = await MainActor.run {
             NSWorkspace.shared.runningApplications.first {
                 $0.activationPolicy == .regular && $0.bundleIdentifier == bundleID
@@ -202,7 +200,7 @@ public actor AXWindowGateway: WindowGateway, WindowMoveSource {
         let limit = Date().addingTimeInterval(deadline ?? windowWaitDeadline)
         repeat {
             try? await Task.sleep(nanoseconds: 200_000_000)
-            if await standardWindows(of: [bundleID]).count >= count { return true }
+            if await standardWindows(of: [bundleID]).windows.count >= count { return true }
         } while Date() < limit
         return false
     }

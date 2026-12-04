@@ -110,7 +110,7 @@ CaptureEngine과 RestoreEngine은 게이트웨이를 모른다 — 이미 열거
 
 ### WindowGateway
 
-- **인터페이스**: `standardWindows(of:)`(제목·창 ID 포함), `enumerationFailures()`, `move`, `unminimize`, `isRunning`, `openWindow`(기본 창 되살리기), `launch`(종료된 앱 실행), `openAdditionalWindow`(메뉴의 새 창 항목), `raise`. 새 메서드는 기본 구현이 있어 페이크가 최소로 남는다.
+- **인터페이스**: `standardWindows(of:)`(제목·창 ID 포함, 같은 열거의 조회 실패 앱을 함께 돌려준다), `move`, `unminimize`, `isRunning`, `openWindow`(기본 창 되살리기), `launch`(종료된 앱 실행), `openAdditionalWindow`(메뉴의 새 창 항목), `raise`. 새 메서드는 기본 구현이 있어 페이크가 최소로 남는다.
 - 다른 앱의 창·프로세스를 만지는 유일한 모듈. actor이며 NSWorkspace 접근만 메인으로 홉한다.
 
 ### ProfileStore

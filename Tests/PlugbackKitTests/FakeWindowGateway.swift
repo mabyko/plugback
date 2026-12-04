@@ -17,6 +17,8 @@ final class FakeWindowGateway: WindowGateway, WindowMoveSource {
     var runningBundleIDs: Set<String> = []
     /// 창 목록 조회에 실패한 것으로 보고할 앱 (O05·O07).
     var failedBundleIDs: Set<String> = []
+    /// 설정하면 failedBundleIDs는 이 횟수의 열거까지만 실패한다 — 연결 직후 한때의 조회 타임아웃.
+    var failingEnumerationCount: Int?
     private(set) var standardWindowsCalls = 0
     var standardWindowsDelay: TimeInterval = 0
     private(set) var standardWindowsHighWater = 0
@@ -26,22 +28,22 @@ final class FakeWindowGateway: WindowGateway, WindowMoveSource {
     private(set) var moveCalls: [(windowID: Int, target: CGRect)] = []
     private(set) var standardWindowsCallsAtMove: [Int] = []
 
-    func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo] {
+    func standardWindows(of bundleIDs: [String]?) async -> (windows: [WindowInfo], failedBundleIDs: Set<String>) {
         standardWindowsCalls += 1
+        if let failingEnumerationCount, standardWindowsCalls > failingEnumerationCount { failedBundleIDs = [] }
         standardWindowsInFlight += 1
         standardWindowsHighWater = max(standardWindowsHighWater, standardWindowsInFlight)
         defer { standardWindowsInFlight -= 1 }
         if standardWindowsDelay > 0 {
             try? await Task.sleep(nanoseconds: UInt64(standardWindowsDelay * 1_000_000_000))
         }
-        return windowsList.filter { window in
+        let windows = windowsList.filter { window in
             runningBundleIDs.contains(window.appBundleID)
                 && !failedBundleIDs.contains(window.appBundleID)
                 && (bundleIDs == nil || bundleIDs!.contains(window.appBundleID))
         }
+        return (windows, failedBundleIDs)
     }
-
-    func enumerationFailures() async -> Set<String> { failedBundleIDs }
 
     /// 존재하는 창 전부 — 기본은 실행 중 앱의 windowsList다. 다른 Space에 있어 열거에서 빠진 창을 흉내내려면 직접 지정한다.
     var existingWindowServerIDsOverride: Set<CGWindowID>?

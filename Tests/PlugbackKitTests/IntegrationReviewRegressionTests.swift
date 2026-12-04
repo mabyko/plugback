@@ -20,8 +20,7 @@ private final class HookGateway: WindowGateway {
     var onLaunch: ((String) async -> Void)?
     var onAdditional: ((String) async -> Void)?
     init(_ base: FakeWindowGateway) { self.base = base }
-    func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo] { await base.standardWindows(of: bundleIDs) }
-    func enumerationFailures() async -> Set<String> { await base.enumerationFailures() }
+    func standardWindows(of bundleIDs: [String]?) async -> (windows: [WindowInfo], failedBundleIDs: Set<String>) { await base.standardWindows(of: bundleIDs) }
     func existingWindowServerIDs() async -> Set<CGWindowID>? { await base.existingWindowServerIDs() }
     func isRunning(bundleID: String) async -> Bool { await base.isRunning(bundleID: bundleID) }
     func unminimize(windowID: Int) async -> CGRect? { await base.unminimize(windowID: windowID) }
@@ -209,13 +208,12 @@ private final class DelayQueueGateway: WindowGateway {
     var delays: [TimeInterval] = []
     private(set) var calls = 0
     init(_ base: FakeWindowGateway) { self.base = base }
-    func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo] {
+    func standardWindows(of bundleIDs: [String]?) async -> (windows: [WindowInfo], failedBundleIDs: Set<String>) {
         calls += 1
         let delay = delays.isEmpty ? 0 : delays.removeFirst()
         if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
         return await base.standardWindows(of: bundleIDs)
     }
-    func enumerationFailures() async -> Set<String> { await base.enumerationFailures() }
     func existingWindowServerIDs() async -> Set<CGWindowID>? { await base.existingWindowServerIDs() }
     func isRunning(bundleID: String) async -> Bool { await base.isRunning(bundleID: bundleID) }
     func unminimize(windowID: Int) async -> CGRect? { await base.unminimize(windowID: windowID) }

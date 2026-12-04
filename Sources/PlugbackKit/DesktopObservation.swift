@@ -50,8 +50,7 @@ final class DesktopObservation {
                 waiters.forEach { $0.resume() }
             }
         }
-        let windows = await gateway.standardWindows(of: bundleIDs)
-        let failures = await gateway.enumerationFailures()
+        let (windows, failures) = await gateway.standardWindows(of: bundleIDs)
         let existing = await gateway.existingWindowServerIDs()
         guard includeSpaces, let spaceReader else {
             return Sample(sequence: sequence, windows: windows, unavailableBundleIDs: failures,

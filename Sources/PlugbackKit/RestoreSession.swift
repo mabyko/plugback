@@ -245,7 +245,10 @@ final class RestoreSession {
         await observation.drain()
         guard isValid() else { return nil }
 
-        for pass in 0..<3 {
+        // 생성은 앱·종류마다 한 번뿐이라(creationAttempted) 반복이 유한하다. 회차 상한을 요청 전체에 두면
+        // 다른 앱의 생성이 늦게 계획된 앱의 기회를 써 버린다. 조회 재시도는 한 번이다.
+        var enumerationRetries = 0
+        while true {
             let sample = await observation.sample(includeSpaces: environment.spaceObservationEnabled)
             guard isValid(), var current = request else { return nil }
             let bundleIDs = Set(current.source.placements.filter { targetSet.contains($0.id) }.map(\.bundleID))
@@ -274,7 +277,7 @@ final class RestoreSession {
 
             // 실행·생성은 옵션과 닫힌 환경 판정을 통과한 앱에만, 요청당 한 번씩. 요청 직전 최신 설정을 다시 본다 (RQ25).
             let creations = plan.creations.filter { bundleIDs.contains($0.key) }
-            if !creations.isEmpty, pass < 2 {
+            if !creations.isEmpty {
                 var performed = false
                 for (bundleID, creation) in creations.sorted(by: { $0.key < $1.key }) {
                     let unsent = targetIDs.filter { current.outcomes[$0].map(Self.isTerminal) != true }
@@ -337,6 +340,11 @@ final class RestoreSession {
                     }
                 }
                 if performed { continue }
+            }
+            // 화면 재구성 직후의 조회 타임아웃은 곧 풀린다 — 같은 요청에서 한 번 다시 읽는다.
+            if enumerationRetries < 1, !sample.unavailableBundleIDs.isDisjoint(with: bundleIDs) {
+                enumerationRetries += 1
+                continue
             }
 
             // 결정 적용

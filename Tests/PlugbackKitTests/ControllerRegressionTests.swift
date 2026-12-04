@@ -36,8 +36,7 @@ private final class InterleavingGateway: WindowGateway {
 
     init(_ base: FakeWindowGateway) { self.base = base }
 
-    func standardWindows(of bundleIDs: [String]?) async -> [WindowInfo] { await base.standardWindows(of: bundleIDs) }
-    func enumerationFailures() async -> Set<String> { await base.enumerationFailures() }
+    func standardWindows(of bundleIDs: [String]?) async -> (windows: [WindowInfo], failedBundleIDs: Set<String>) { await base.standardWindows(of: bundleIDs) }
     func existingWindowServerIDs() async -> Set<CGWindowID>? { await base.existingWindowServerIDs() }
     func isRunning(bundleID: String) async -> Bool { await base.isRunning(bundleID: bundleID) }
     func unminimize(windowID: Int) async -> CGRect? { await base.unminimize(windowID: windowID) }
