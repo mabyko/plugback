@@ -99,6 +99,55 @@ final class CardAppearanceTests: XCTestCase {
     }
 
     @MainActor
+    func testPermissionScreenFitsTheCardInBothSchemes() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let palette = CardColors.sage.palette(for: scheme)
+            let host = NSHostingView(rootView: PermissionOnboarding(palette: palette, recheck: { false })
+                .modifier(CardSurface(layout: .status, palette: palette)).environment(\.colorScheme, scheme))
+            host.layoutSubtreeIfNeeded()
+            host.setFrameSize(host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.frame.width, CardLayout.status.width, accuracy: 1)
+            XCTAssertLessThan(host.frame.height, 500)
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                to: FileManager.default.temporaryDirectory.appendingPathComponent("plugback-permission-\(scheme).png"))
+        }
+    }
+
+    @MainActor
+    func testRecheckWhileStillDeniedSaysSo() throws {
+        var rechecks = 0
+        let palette = CardColors.sage.palette(for: .light)
+        let host = NSHostingView(rootView: PermissionOnboarding(palette: palette, recheck: { rechecks += 1; return false })
+            .modifier(CardSurface(layout: .status, palette: palette)).environment(\.colorScheme, .light))
+        let before = host.fittingSize
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: before),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        let location = NSPoint(x: 52, y: 36) // 왼쪽 아래 「다시 확인」
+        for (type, offset) in [(NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseUp, 0.05)] {
+            window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime + offset, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(rechecks, 1)
+        XCTAssertGreaterThan(host.fittingSize.height, before.height, "아직 허용되지 않았다는 줄이 나타난다")
+        host.setFrameSize(host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+            to: FileManager.default.temporaryDirectory.appendingPathComponent("plugback-permission-still-denied.png"))
+    }
+
+    @MainActor
     func testClickingRowWhitespaceTogglesTargetSelection() throws {
         for layout in [CardLayout.list, .spaces] {
             var tracked = false
@@ -239,6 +288,14 @@ final class CardAppearanceTests: XCTestCase {
         }
         XCTAssertFalse(controller.hasRestorableProfile)
         try render("first-save")
+        XCTAssertTrue(controller.allWorkspaces.isEmpty)
+        let settings = NSHostingView(rootView: SettingsView(controller: controller, initialPane: .workspaces, store: defaults))
+        settings.setFrameSize(settings.fittingSize)
+        settings.layoutSubtreeIfNeeded()
+        let settingsBitmap = try XCTUnwrap(settings.bitmapImageRepForCachingDisplay(in: settings.bounds))
+        settings.cacheDisplay(in: settings.bounds, to: settingsBitmap)
+        try XCTUnwrap(settingsBitmap.representation(using: .png, properties: [:])).write(
+            to: FileManager.default.temporaryDirectory.appendingPathComponent("plugback-settings-workspaces-empty.png"))
         await controller.captureNow()
         XCTAssertTrue(controller.hasRestorableProfile)
         try FileManager.default.removeItem(at: directory)

@@ -123,8 +123,20 @@ struct SettingsView: View {
             }
             Section("저장된 작업 환경") {
                 if controller.allWorkspaces.isEmpty {
-                    Text("저장된 작업 환경이 없습니다")
-                        .foregroundStyle(.secondary)
+                    // 비어 있는 이유와 다음 행동을 함께 말한다 — 첫 사용자는 작업 환경이 어떻게 생기는지 모른다
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "rectangle.on.rectangle")
+                            .font(.title2).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("저장된 작업 환경이 없습니다").font(.headline)
+                                .accessibilityAddTraits(.isHeader)
+                            Text("외장 화면을 연결하고 메뉴바 카드에서 「지금 레이아웃 저장」을 누르면, 그 화면 조합이 작업 환경으로 여기에 추가됩니다. 자동 저장이 켜져 있으면 조합을 떠날 때 저장됩니다.")
+                                .font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.vertical, 6)
                 } else {
                     ForEach(controller.allWorkspaces) { workspace in
                         HStack {
