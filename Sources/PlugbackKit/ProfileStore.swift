@@ -53,11 +53,13 @@ public final class ProfileStore {
         }
         if let file = try? JSONDecoder.plugback.decode(StoreFile.self, from: data) {
             var out: [WorkspaceKey: WorkspaceRecord] = [:]
+            var consistent = true
             for (raw, record) in file.workspaces {
                 guard let key = WorkspaceKey(raw: raw) else { continue }
+                consistent = consistent && Self.isConsistent(record, key: key)
                 out[key] = record
             }
-            return LoadOutcome(workspaces: out, trouble: nil, migratedFromLegacy: false)
+            if consistent { return LoadOutcome(workspaces: out, trouble: nil, migratedFromLegacy: false) }
         }
         // 손상 — 백업 후 초기화. 앱은 종료되지 않는다 (F-04.2, US-011 AC-5).
         // 백업 이동이 실패하면 원본을 덮지 않도록 읽기 실패로 취급한다 (DSK09).
@@ -69,6 +71,17 @@ public final class ProfileStore {
             return LoadOutcome(workspaces: [:], trouble: .unreadable, migratedFromLegacy: false)
         }
         return LoadOutcome(workspaces: [:], trouble: .corruptionBackedUp(backupURL), migratedFromLegacy: false)
+    }
+
+    /// 손으로 고쳤거나 다른 도구가 쓴 파일을 경계에서 거른다 — 화면·자리 id가 겹치면 이후 비교가 트랩한다.
+    private static func isConsistent(_ record: WorkspaceRecord, key: WorkspaceKey) -> Bool {
+        guard record.key == key else { return false }
+        guard let saved = record.saved else { return true }
+        let screenIDs = saved.screens.map(\.id)
+        let placementIDs = saved.placements.map(\.id)
+        return saved.key == key && Set(screenIDs).count == screenIDs.count
+            && Set(placementIDs).count == placementIDs.count
+            && saved.placements.allSatisfy { key.contains($0.screenID) }
     }
 
     /// 구버전 화면별 프로필을 화면 하나짜리 작업 환경으로 가져온다. 화면 조합·개별 창·Space 정보는 지어내지 않는다 —
