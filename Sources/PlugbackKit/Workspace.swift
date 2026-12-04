@@ -25,13 +25,17 @@ public struct WorkspaceKey: Hashable, Codable, Sendable, Comparable, CustomStrin
 
 /// 저장된 일반 Space의 identity. opaque name은 실행을 넘어 안정적이라고 보장하지 않으므로,
 /// 다음 복원 요청에서 현재 목록에 대응시키지 못하면 확인 필요로 남긴다 (DSK04).
-public struct SpaceHint: Codable, Equatable, Hashable, Sendable {
+/// 같음은 opaque name만 본다 — 순서 힌트는 Mission Control에서 순서를 바꾸면 달라지는 표시용 값이다.
+public struct SpaceHint: Codable, Hashable, Sendable {
     public let opaqueName: String
     public let localOrderHint: Int
 
     public init(opaqueName: String, localOrderHint: Int) {
         self.opaqueName = opaqueName; self.localOrderHint = localOrderHint
     }
+
+    public static func == (lhs: SpaceHint, rhs: SpaceHint) -> Bool { lhs.opaqueName == rhs.opaqueName }
+    public func hash(into hasher: inout Hasher) { hasher.combine(opaqueName) }
 }
 
 /// 창 위치 기록 — 한 일반 Space에 놓인 대상 앱 표준 창 하나의 목적 화면·Space·위치·크기 (D1).
